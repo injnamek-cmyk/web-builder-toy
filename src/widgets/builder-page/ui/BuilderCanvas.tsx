@@ -3,7 +3,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui";
 import { BuilderElement, Template } from "@/shared/types";
 import { ElementRenderer } from "@/features/element-editing";
-import { findElementById } from "@/entities/builder";
 
 interface BuilderCanvasProps {
   currentTemplate: Template | null;
@@ -26,12 +25,21 @@ export function BuilderCanvas({
 
   const renderElement = (element: BuilderElement) => {
     const isSelected = selectedElementId === element.id;
+    console.log(
+      "Rendering element:",
+      element.id,
+      "isSelected:",
+      isSelected,
+      "selectedElementId:",
+      selectedElementId
+    );
 
     return (
       <ElementRenderer
         key={element.id}
         element={element}
         isSelected={isSelected}
+        selectedElementId={selectedElementId}
         onSelect={onSelectElementById}
         onDelete={onDeleteElement}
       />

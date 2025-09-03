@@ -7,6 +7,7 @@ import {
   ElementSidebar,
   BuilderCanvas,
 } from "@/widgets/builder-page";
+import { PropertyPanel } from "@/features/element-editing";
 import {
   findElementById,
   createNewElement,
@@ -163,11 +164,7 @@ export function BuilderPage() {
       />
 
       <div className="flex h-[calc(100vh-64px)]">
-        <ElementSidebar
-          onAddElement={handleAddElementToTemplate}
-          selectedElement={selectedElement}
-          onUpdateElement={handleUpdateElementInTemplate}
-        />
+        <ElementSidebar onAddElement={handleAddElementToTemplate} />
 
         <BuilderCanvas
           currentTemplate={currentTemplate}
@@ -176,6 +173,13 @@ export function BuilderPage() {
           onSelectElementById={handleSelectElementById}
           onDeleteElement={handleDeleteElementFromTemplate}
         />
+
+        <div className="w-80 bg-white border-l border-gray-200 p-4 overflow-y-auto">
+          <PropertyPanel
+            selectedElement={selectedElement}
+            onUpdateElement={handleUpdateElementInTemplate}
+          />
+        </div>
       </div>
     </div>
   );
