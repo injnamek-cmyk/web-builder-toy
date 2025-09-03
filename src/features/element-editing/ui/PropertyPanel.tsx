@@ -8,6 +8,7 @@ import {
   CardTitle,
   Input,
   Textarea,
+  Button,
 } from "@/shared/ui";
 import {
   Select,
@@ -25,6 +26,7 @@ interface PropertyPanelProps {
     elementId: string,
     updates: Partial<BuilderElement>
   ) => void;
+  onDeleteElement: (elementId: string) => void;
   gridLayout: GridLayoutState;
   onGridLayoutChange: (gridLayout: GridLayoutState) => void;
 }
@@ -32,6 +34,7 @@ interface PropertyPanelProps {
 export function PropertyPanel({
   selectedElement,
   onUpdateElement,
+  onDeleteElement,
   gridLayout,
   onGridLayoutChange,
 }: PropertyPanelProps) {
@@ -81,24 +84,59 @@ export function PropertyPanel({
     setLocalGridSpan(newGridSpan);
 
     if (selectedElement) {
+      console.log("Grid span change:", {
+        elementId: selectedElement.id,
+        property,
+        value,
+        newGridSpan,
+        currentGridLayout: gridLayout,
+      });
+
+      // 1. 요소의 gridSpan 업데이트
       onUpdateElement(selectedElement.id, { gridSpan: newGridSpan });
 
-      // 그리드 레이아웃도 업데이트
-      const gridElement = gridLayout.elements.find(
+      // 2. 그리드 레이아웃 상태 업데이트
+      const existingGridElement = gridLayout.elements.find(
         (el) => el.elementId === selectedElement.id
       );
-      if (gridElement) {
-        onGridLayoutChange({
-          ...gridLayout,
-          elements: gridLayout.elements.map((el) =>
-            el.elementId === selectedElement.id
-              ? { ...el, [property]: value }
-              : el
-          ),
-        });
+
+      let updatedGridElements;
+
+      if (existingGridElement) {
+        // 기존 그리드 요소 업데이트
+        updatedGridElements = gridLayout.elements.map((el) =>
+          el.elementId === selectedElement.id
+            ? { ...el, [property]: value }
+            : el
+        );
+      } else {
+        // 새 그리드 요소 추가
+        const newGridElement = {
+          elementId: selectedElement.id,
+          column: 0,
+          row: 0,
+          columnSpan: newGridSpan.columnSpan,
+          rowSpan: newGridSpan.rowSpan,
+        };
+        updatedGridElements = [...gridLayout.elements, newGridElement];
       }
 
-      // 그리드 크기 모드일 때는 수동 크기 속성 제거
+      // 그리드 레이아웃 상태 업데이트
+      onGridLayoutChange({
+        ...gridLayout,
+        elements: updatedGridElements,
+      });
+
+      console.log("Grid layout updated:", {
+        elementId: selectedElement.id,
+        updatedGridElements,
+        newGridLayout: {
+          ...gridLayout,
+          elements: updatedGridElements,
+        },
+      });
+
+      // 3. 그리드 크기 모드일 때는 수동 크기 속성 제거
       if (sizingMode === "grid") {
         const updatedStyle = { ...localStyle };
         if (property === "columnSpan") {
@@ -126,11 +164,29 @@ export function PropertyPanel({
     );
   }
 
+  const handleDelete = () => {
+    if (selectedElement) {
+      onDeleteElement(selectedElement.id);
+    }
+  };
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">속성 편집</CardTitle>
-        <p className="text-sm text-gray-600">{selectedElement.type} 요소</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle className="text-lg">속성 편집</CardTitle>
+            <p className="text-sm text-gray-600">{selectedElement.type} 요소</p>
+          </div>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={handleDelete}
+            className="ml-2"
+          >
+            삭제
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {/* 내용 편집 */}
@@ -232,7 +288,9 @@ export function PropertyPanel({
                 } else {
                   // 수동 모드로 변경 시 그리드 스팬을 1로 설정
                   setLocalGridSpan({ columnSpan: 1, rowSpan: 1 });
-                  onUpdateElement(selectedElement.id, { gridSpan: { columnSpan: 1, rowSpan: 1 } });
+                  onUpdateElement(selectedElement.id, {
+                    gridSpan: { columnSpan: 1, rowSpan: 1 },
+                  });
                 }
                 setLocalStyle(updatedStyle);
                 onUpdateElement(selectedElement.id, { style: updatedStyle });
@@ -329,7 +387,10 @@ export function PropertyPanel({
                   <Select
                     value={localStyle.width || "default"}
                     onValueChange={(value) =>
-                      handleStyleChange("width", value === "default" ? "" : value)
+                      handleStyleChange(
+                        "width",
+                        value === "default" ? "" : value
+                      )
                     }
                   >
                     <SelectTrigger className="w-24">
@@ -361,7 +422,9 @@ export function PropertyPanel({
                 <div className="flex gap-2">
                   <Input
                     value={localStyle.height || ""}
-                    onChange={(e) => handleStyleChange("height", e.target.value)}
+                    onChange={(e) =>
+                      handleStyleChange("height", e.target.value)
+                    }
                     placeholder="예: 200px, auto"
                     className="flex-1"
                   />

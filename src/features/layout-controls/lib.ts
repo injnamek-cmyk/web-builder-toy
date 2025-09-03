@@ -82,7 +82,7 @@ export function toggleGridVisibility(
   };
 }
 
-// 좌표를 그리드 위치로 스냅
+// 좌표를 그리드 위치로 스냅 (단순화된 버전)
 export function snapToGrid(
   x: number,
   y: number,
@@ -91,34 +91,43 @@ export function snapToGrid(
   containerHeight: number
 ): GridPosition {
   // 패딩을 고려한 실제 그리드 영역 계산
-  const padding = 16; // 캔버스 패딩
+  const padding = 16;
   const actualWidth = containerWidth - padding * 2;
   const actualHeight = containerHeight - padding * 2;
-
-  const cellWidth =
-    (actualWidth - (settings.columns - 1) * settings.gap) / settings.columns;
-  const cellHeight =
-    (actualHeight - (settings.rows - 1) * settings.gap) / settings.rows;
 
   // 패딩을 제외한 상대 좌표로 변환
   const relativeX = Math.max(0, x - padding);
   const relativeY = Math.max(0, y - padding);
 
-  // 그리드 셀 인덱스 계산 (더 정확한 스냅)
-  const column = Math.max(
-    0,
-    Math.min(
-      settings.columns - 1,
-      Math.floor(relativeX / (cellWidth + settings.gap))
-    )
+  // 간격을 고려한 셀 크기 계산
+  const totalGapWidth = (settings.columns - 1) * settings.gap;
+  const totalGapHeight = (settings.rows - 1) * settings.gap;
+
+  const cellWidth = (actualWidth - totalGapWidth) / settings.columns;
+  const cellHeight = (actualHeight - totalGapHeight) / settings.rows;
+
+  // 간단한 그리드 인덱스 계산
+  const column = Math.min(
+    settings.columns - 1,
+    Math.max(0, Math.floor(relativeX / (cellWidth + settings.gap)))
   );
-  const row = Math.max(
-    0,
-    Math.min(
-      settings.rows - 1,
-      Math.floor(relativeY / (cellHeight + settings.gap))
-    )
+  const row = Math.min(
+    settings.rows - 1,
+    Math.max(0, Math.floor(relativeY / (cellHeight + settings.gap)))
   );
+
+  console.log("Simple snap calculation:", {
+    x,
+    y,
+    relativeX,
+    relativeY,
+    cellWidth,
+    cellHeight,
+    column,
+    row,
+    containerWidth,
+    containerHeight,
+  });
 
   return {
     column,

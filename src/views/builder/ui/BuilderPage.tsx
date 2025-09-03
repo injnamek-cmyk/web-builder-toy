@@ -291,6 +291,7 @@ export function BuilderPage() {
           <PropertyPanel
             selectedElement={selectedElement}
             onUpdateElement={handleUpdateElementInTemplate}
+            onDeleteElement={handleDeleteElementFromTemplate}
             gridLayout={gridLayout}
             onGridLayoutChange={setGridLayout}
           />
