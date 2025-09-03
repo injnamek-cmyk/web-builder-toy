@@ -29,6 +29,7 @@ export function ElementRenderer({
     border: "1px solid transparent", // 항상 투명한 테두리로 고정
     cursor: isDragging ? "grabbing" : "grab",
     position: "relative" as const,
+    display: "inline-block", // 기본적으로 inline-block으로 설정
     transform: transform
       ? `translate3d(${transform.x}px, ${transform.y}px, 0)`
       : undefined,
@@ -116,32 +117,54 @@ export function ElementRenderer({
         <div
           ref={setNodeRef}
           style={{
-            position: "relative" as const,
-            cursor: isDragging ? "grabbing" : "grab",
-            transform: transform
-              ? `translate3d(${transform.x}px, ${transform.y}px, 0)`
-              : undefined,
-            opacity: isDragging ? 0.3 : 1,
-            transition: isDragging ? "none" : "all 0.2s ease",
-            display: "inline-block", // 버튼 크기에 맞게 조정
+            ...baseStyle,
+            // 버튼의 경우 스타일을 내부 button에만 적용
+            ...Object.fromEntries(
+              Object.entries(element.style || {}).filter(
+                ([key]) =>
+                  ![
+                    "width",
+                    "height",
+                    "padding",
+                    "margin",
+                    "backgroundColor",
+                    "color",
+                    "fontSize",
+                    "fontWeight",
+                    "textAlign",
+                    "borderRadius",
+                  ].includes(key)
+              )
+            ),
           }}
           onClick={handleClick}
+          className={
+            isSelected
+              ? "ring-2 ring-blue-400 ring-opacity-60 shadow-lg shadow-blue-200/30 bg-blue-50/30 rounded-md"
+              : isDragging
+              ? "ring-2 ring-gray-300 ring-opacity-40"
+              : "hover:ring-1 hover:ring-gray-200 hover:shadow-sm"
+          }
           {...listeners}
           {...attributes}
         >
           {renderDeleteButton()}
           <button
             style={{
-              ...element.style,
-              cursor: isDragging ? "grabbing" : "grab",
+              // 버튼에만 적용할 스타일들
+              width: element.style?.width || "auto",
+              height: element.style?.height || "auto",
+              padding: element.style?.padding || "8px 16px",
+              margin: element.style?.margin || "0",
+              backgroundColor: element.style?.backgroundColor || "#3b82f6",
+              color: element.style?.color || "white",
+              fontSize: element.style?.fontSize || "14px",
+              fontWeight: element.style?.fontWeight || "500",
+              textAlign: element.style?.textAlign || "center",
+              borderRadius: element.style?.borderRadius || "4px",
+              border: "none",
+              cursor: isDragging ? "grabbing" : "pointer",
             }}
-            className={
-              isSelected
-                ? "ring-2 ring-blue-400 ring-opacity-60 shadow-lg shadow-blue-200/30 bg-blue-50/30 rounded-md"
-                : isDragging
-                ? "ring-2 ring-gray-300 ring-opacity-40"
-                : "hover:ring-1 hover:ring-gray-200 hover:shadow-sm"
-            }
           >
             {element.content}
           </button>

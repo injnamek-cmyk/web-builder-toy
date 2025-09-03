@@ -189,12 +189,20 @@ export function PropertyPanel({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="default">기본</SelectItem>
-                    <SelectItem value="100%">100%</SelectItem>
-                    <SelectItem value="50%">50%</SelectItem>
-                    <SelectItem value="25%">25%</SelectItem>
+                    <SelectItem value="100%">100% (전체)</SelectItem>
+                    <SelectItem value="75%">75%</SelectItem>
+                    <SelectItem value="50%">50% (절반)</SelectItem>
+                    <SelectItem value="33.33%">33% (1/3)</SelectItem>
+                    <SelectItem value="25%">25% (1/4)</SelectItem>
+                    <SelectItem value="20%">20% (1/5)</SelectItem>
+                    <SelectItem value="100px">100px</SelectItem>
+                    <SelectItem value="150px">150px</SelectItem>
                     <SelectItem value="200px">200px</SelectItem>
+                    <SelectItem value="250px">250px</SelectItem>
                     <SelectItem value="300px">300px</SelectItem>
                     <SelectItem value="400px">400px</SelectItem>
+                    <SelectItem value="500px">500px</SelectItem>
+                    <SelectItem value="600px">600px</SelectItem>
                     <SelectItem value="auto">auto</SelectItem>
                   </SelectContent>
                 </Select>
@@ -223,10 +231,14 @@ export function PropertyPanel({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="default">기본</SelectItem>
+                    <SelectItem value="50px">50px</SelectItem>
                     <SelectItem value="100px">100px</SelectItem>
                     <SelectItem value="150px">150px</SelectItem>
                     <SelectItem value="200px">200px</SelectItem>
+                    <SelectItem value="250px">250px</SelectItem>
                     <SelectItem value="300px">300px</SelectItem>
+                    <SelectItem value="400px">400px</SelectItem>
+                    <SelectItem value="500px">500px</SelectItem>
                     <SelectItem value="auto">auto</SelectItem>
                   </SelectContent>
                 </Select>

@@ -42,6 +42,7 @@ interface BuilderCanvasProps {
   onSelectElementById: (element: BuilderElement) => void;
   onDeleteElement: (elementId: string) => void;
   onMoveElement: (activeId: string, overId: string | null) => void;
+  onAddElement: (type: "text" | "image" | "button" | "container") => void;
 }
 
 export function BuilderCanvas({
@@ -51,6 +52,7 @@ export function BuilderCanvas({
   onSelectElementById,
   onDeleteElement,
   onMoveElement,
+  onAddElement,
 }: BuilderCanvasProps) {
   const [activeElement, setActiveElement] = useState<BuilderElement | null>(
     null
@@ -70,9 +72,33 @@ export function BuilderCanvas({
 
   const handleDragStart = (event: DragStartEvent) => {
     const { active } = event;
-    const element = currentTemplate?.elements.find((el) => el.id === active.id);
-    if (element) {
-      setActiveElement(element);
+
+    // 사이드바에서 드래그된 요소인지 확인
+    if (active.data.current?.type === "sidebar-element") {
+      const elementType = active.data.current.elementType;
+      // 사이드바 요소의 경우 임시 요소를 생성하여 드래그 오버레이에 표시
+      const tempElement: BuilderElement = {
+        id: `temp-${elementType}`,
+        type: elementType,
+        content:
+          elementType === "text"
+            ? "새 텍스트"
+            : elementType === "button"
+            ? "새 버튼"
+            : elementType === "image"
+            ? "새 이미지"
+            : "새 컨테이너",
+        style: {},
+      };
+      setActiveElement(tempElement);
+    } else {
+      // 캔버스의 기존 요소인 경우
+      const element = currentTemplate?.elements.find(
+        (el) => el.id === active.id
+      );
+      if (element) {
+        setActiveElement(element);
+      }
     }
   };
 
@@ -82,6 +108,15 @@ export function BuilderCanvas({
 
     console.log("Drag end:", { activeId: active.id, overId: over?.id });
 
+    // 사이드바에서 드래그된 요소가 캔버스에 드롭된 경우
+    if (active.data.current?.type === "sidebar-element" && over) {
+      const elementType = active.data.current.elementType;
+      console.log("Adding new element from sidebar:", elementType);
+      onAddElement(elementType);
+      return;
+    }
+
+    // 기존 요소의 이동 처리
     if (over && active.id !== over.id) {
       console.log("Moving element:", active.id, "to position of:", over.id);
       onMoveElement(active.id as string, over.id as string);
@@ -161,12 +196,14 @@ export function BuilderCanvas({
                       <div className="text-center">
                         <p className="text-lg mb-2">빈 캔버스</p>
                         <p className="text-sm">
-                          왼쪽 사이드바에서 요소를 추가해보세요
+                          왼쪽 사이드바에서 요소를 드래그해서 추가해보세요
                         </p>
                       </div>
                     </div>
                   ) : (
-                    currentTemplate?.elements.map(renderElement)
+                    <div className="flex flex-wrap gap-2 items-start">
+                      {currentTemplate?.elements.map(renderElement)}
+                    </div>
                   )}
                 </div>
               </DroppableCanvas>

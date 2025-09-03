@@ -201,6 +201,7 @@ export function BuilderPage() {
           onSelectElementById={handleSelectElementById}
           onDeleteElement={handleDeleteElementFromTemplate}
           onMoveElement={handleMoveElement}
+          onAddElement={handleAddElementToTemplate}
         />
 
         <div className="w-80 bg-white border-l border-gray-200 p-4 overflow-y-auto">
