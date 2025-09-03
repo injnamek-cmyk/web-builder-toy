@@ -9,6 +9,11 @@ import {
 } from "@/widgets/builder-page";
 import { PropertyPanel } from "@/features/element-editing";
 import {
+  GridLayoutState,
+  createInitialGridState,
+  GridPosition,
+} from "@/features/layout-controls";
+import {
   findElementById,
   createNewElement,
   updateElementRecursive,
@@ -35,6 +40,42 @@ export function BuilderPage() {
     future: [] as Template[],
     maxHistorySize: 50,
   });
+  const [gridLayout, setGridLayout] = useState<GridLayoutState>(
+    createInitialGridState()
+  );
+
+  // 다음 사용 가능한 그리드 위치 찾기
+  const findNextAvailableGridPosition = (
+    currentGridLayout: GridLayoutState
+  ): GridPosition => {
+    const { columns, rows } = currentGridLayout.settings;
+    const occupiedPositions = new Set<string>();
+
+    // 현재 사용 중인 위치들을 Set에 추가
+    currentGridLayout.elements.forEach((element) => {
+      for (let row = element.row; row < element.row + element.rowSpan; row++) {
+        for (
+          let col = element.column;
+          col < element.column + element.columnSpan;
+          col++
+        ) {
+          occupiedPositions.add(`${col},${row}`);
+        }
+      }
+    });
+
+    // 사용 가능한 첫 번째 위치 찾기
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < columns; col++) {
+        if (!occupiedPositions.has(`${col},${row}`)) {
+          return { column: col, row, columnSpan: 1, rowSpan: 1 };
+        }
+      }
+    }
+
+    // 모든 위치가 사용 중이면 첫 번째 위치 반환
+    return { column: 0, row: 0, columnSpan: 1, rowSpan: 1 };
+  };
 
   // 페이지 로드 시 로컬 스토리지에서 템플릿 로드
   useEffect(() => {
@@ -44,13 +85,28 @@ export function BuilderPage() {
         const template: Template = JSON.parse(savedTemplate);
         setCurrentTemplate(template);
         setHistory((prev) => pushToHistory(prev, template));
+
+        // 템플릿의 모든 요소를 그리드에 추가 (기본 위치)
+        const initialGridElements = template.elements.map((element, index) => ({
+          elementId: element.id,
+          column: index % gridLayout.settings.columns,
+          row: Math.floor(index / gridLayout.settings.columns),
+          columnSpan: element.gridSpan?.columnSpan || 1,
+          rowSpan: element.gridSpan?.rowSpan || 1,
+        }));
+
+        setGridLayout((prev) => ({
+          ...prev,
+          elements: initialGridElements,
+        }));
+
         // 로컬 스토리지에서 제거 (일회성 로드)
         localStorage.removeItem("current-template");
       } catch (error) {
         console.error("템플릿 로드 실패:", error);
       }
     }
-  }, [currentTemplate]);
+  }, [currentTemplate, gridLayout.settings.columns]);
 
   // 요소 추가
   const handleAddElementToTemplate = (
@@ -64,6 +120,21 @@ export function BuilderPage() {
       elements: [...currentTemplate.elements, newElement],
       metadata: updateTemplateMetadata(currentTemplate).metadata,
     };
+
+    // 새 요소를 그리드에 추가 (다음 사용 가능한 위치에)
+    const nextAvailablePosition = findNextAvailableGridPosition(gridLayout);
+    setGridLayout((prev) => ({
+      ...prev,
+      elements: [
+        ...prev.elements,
+        {
+          elementId: newElement.id,
+          ...nextAvailablePosition,
+          columnSpan: newElement.gridSpan?.columnSpan || 1,
+          rowSpan: newElement.gridSpan?.rowSpan || 1,
+        },
+      ],
+    }));
 
     setCurrentTemplate(updatedTemplate);
     setHistory((prev) => pushToHistory(prev, updatedTemplate));
@@ -99,6 +170,12 @@ export function BuilderPage() {
       elements: deleteElementRecursive(currentTemplate.elements, elementId),
       metadata: updateTemplateMetadata(currentTemplate).metadata,
     };
+
+    // 그리드에서도 요소 제거
+    setGridLayout((prev) => ({
+      ...prev,
+      elements: prev.elements.filter((el) => el.elementId !== elementId),
+    }));
 
     setCurrentTemplate(updatedTemplate);
     setHistory((prev) => pushToHistory(prev, updatedTemplate));
@@ -192,7 +269,11 @@ export function BuilderPage() {
       />
 
       <div className="flex h-[calc(100vh-64px)]">
-        <ElementSidebar onAddElement={handleAddElementToTemplate} />
+        <ElementSidebar
+          onAddElement={handleAddElementToTemplate}
+          gridLayout={gridLayout}
+          onGridLayoutChange={setGridLayout}
+        />
 
         <BuilderCanvas
           currentTemplate={currentTemplate}
@@ -202,12 +283,16 @@ export function BuilderPage() {
           onDeleteElement={handleDeleteElementFromTemplate}
           onMoveElement={handleMoveElement}
           onAddElement={handleAddElementToTemplate}
+          gridLayout={gridLayout}
+          onGridLayoutChange={setGridLayout}
         />
 
         <div className="w-80 bg-white border-l border-gray-200 p-4 overflow-y-auto">
           <PropertyPanel
             selectedElement={selectedElement}
             onUpdateElement={handleUpdateElementInTemplate}
+            gridLayout={gridLayout}
+            onGridLayoutChange={setGridLayout}
           />
         </div>
       </div>

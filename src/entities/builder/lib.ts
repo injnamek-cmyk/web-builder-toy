@@ -78,6 +78,10 @@ export function createNewElement(
       padding: "20px",
       margin: "10px 0",
     },
+    gridSpan: {
+      columnSpan: 1,
+      rowSpan: 1,
+    },
   };
 
   switch (type) {

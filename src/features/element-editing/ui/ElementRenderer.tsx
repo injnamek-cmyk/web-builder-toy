@@ -24,8 +24,13 @@ export function ElementRenderer({
       id: element.id,
     });
 
-  const baseStyle = {
-    ...element.style,
+  // 선택 박스용 스타일 (레이아웃 관련 스타일만 적용)
+  const wrapperStyle = {
+    // 레이아웃 관련 스타일만 적용 (width, height, margin, padding 등)
+    width: element.style?.width,
+    height: element.style?.height,
+    margin: element.style?.margin,
+    padding: element.style?.padding,
     border: "1px solid transparent", // 항상 투명한 테두리로 고정
     cursor: isDragging ? "grabbing" : "grab",
     position: "relative" as const,
@@ -35,6 +40,19 @@ export function ElementRenderer({
       : undefined,
     opacity: isDragging ? 0.3 : 1,
     transition: isDragging ? "none" : "all 0.2s ease",
+  };
+
+  // 실제 요소용 스타일 (시각적 스타일만 적용)
+  const elementStyle = {
+    // 시각적 스타일만 적용 (backgroundColor, color, fontSize 등)
+    backgroundColor: element.style?.backgroundColor,
+    color: element.style?.color,
+    fontSize: element.style?.fontSize,
+    fontWeight: element.style?.fontWeight,
+    textAlign: element.style?.textAlign,
+    borderRadius: element.style?.borderRadius,
+    border: element.style?.border,
+    // 레이아웃 스타일은 제외 (width, height, margin, padding 등)
   };
 
   const handleClick = (e: React.MouseEvent) => {
@@ -69,7 +87,7 @@ export function ElementRenderer({
       return (
         <div
           ref={setNodeRef}
-          style={baseStyle}
+          style={wrapperStyle}
           onClick={handleClick}
           className={
             isSelected
@@ -82,7 +100,7 @@ export function ElementRenderer({
           {...attributes}
         >
           {renderDeleteButton()}
-          <TextTag>{element.content}</TextTag>
+          <TextTag style={elementStyle}>{element.content}</TextTag>
         </div>
       );
 
@@ -90,7 +108,7 @@ export function ElementRenderer({
       return (
         <div
           ref={setNodeRef}
-          style={baseStyle}
+          style={wrapperStyle}
           onClick={handleClick}
           className={
             isSelected
@@ -107,7 +125,11 @@ export function ElementRenderer({
           <img
             src={element.src}
             alt={element.alt}
-            style={{ width: "100%", height: "auto" }}
+            style={{
+              width: "100%",
+              height: "auto",
+              ...elementStyle, // borderRadius 등 시각적 스타일 적용
+            }}
           />
         </div>
       );
@@ -116,27 +138,7 @@ export function ElementRenderer({
       return (
         <div
           ref={setNodeRef}
-          style={{
-            ...baseStyle,
-            // 버튼의 경우 스타일을 내부 button에만 적용
-            ...Object.fromEntries(
-              Object.entries(element.style || {}).filter(
-                ([key]) =>
-                  ![
-                    "width",
-                    "height",
-                    "padding",
-                    "margin",
-                    "backgroundColor",
-                    "color",
-                    "fontSize",
-                    "fontWeight",
-                    "textAlign",
-                    "borderRadius",
-                  ].includes(key)
-              )
-            ),
-          }}
+          style={wrapperStyle}
           onClick={handleClick}
           className={
             isSelected
@@ -152,17 +154,15 @@ export function ElementRenderer({
           <button
             style={{
               // 버튼에만 적용할 스타일들
-              width: element.style?.width || "auto",
-              height: element.style?.height || "auto",
-              padding: element.style?.padding || "8px 16px",
-              margin: element.style?.margin || "0",
+              width: "100%", // 부모 컨테이너에 맞춤
+              height: "100%", // 부모 컨테이너에 맞춤
               backgroundColor: element.style?.backgroundColor || "#3b82f6",
               color: element.style?.color || "white",
               fontSize: element.style?.fontSize || "14px",
               fontWeight: element.style?.fontWeight || "500",
               textAlign: element.style?.textAlign || "center",
               borderRadius: element.style?.borderRadius || "4px",
-              border: "none",
+              border: element.style?.border || "none",
               cursor: isDragging ? "grabbing" : "pointer",
             }}
           >
@@ -175,7 +175,7 @@ export function ElementRenderer({
       return (
         <div
           ref={setNodeRef}
-          style={baseStyle}
+          style={wrapperStyle}
           onClick={handleClick}
           className={
             isSelected
@@ -188,16 +188,18 @@ export function ElementRenderer({
           {...attributes}
         >
           {renderDeleteButton()}
-          {element.children?.map((child) => (
-            <ElementRenderer
-              key={child.id}
-              element={child}
-              isSelected={selectedElementId === child.id}
-              selectedElementId={selectedElementId}
-              onSelect={onSelect}
-              onDelete={onDelete}
-            />
-          ))}
+          <div style={elementStyle}>
+            {element.children?.map((child) => (
+              <ElementRenderer
+                key={child.id}
+                element={child}
+                isSelected={selectedElementId === child.id}
+                selectedElementId={selectedElementId}
+                onSelect={onSelect}
+                onDelete={onDelete}
+              />
+            ))}
+          </div>
         </div>
       );
 

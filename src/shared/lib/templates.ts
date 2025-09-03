@@ -39,6 +39,10 @@ export function createLandingPageTemplate(): Template {
               textAlign: "center",
               marginBottom: "20px",
             },
+            gridSpan: {
+              columnSpan: 1,
+              rowSpan: 1,
+            },
           } as TextElement,
           {
             id: "hero-subtitle",

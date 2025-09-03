@@ -16,6 +16,12 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui";
 import { BuilderElement, Template } from "@/shared/types";
 import { ElementRenderer } from "@/features/element-editing";
+import {
+  GridLayoutState,
+  gridSettingsToCSS,
+  gridPositionToCSS,
+  snapToGrid,
+} from "@/features/layout-controls";
 
 // 드롭 존 컴포넌트
 function DroppableCanvas({ children }: { children: React.ReactNode }) {
@@ -25,6 +31,7 @@ function DroppableCanvas({ children }: { children: React.ReactNode }) {
 
   return (
     <div
+      id="canvas"
       ref={setNodeRef}
       className={`min-h-[500px] p-4 border-2 border-dashed rounded-lg transition-colors duration-200 ${
         isOver ? "border-blue-400 bg-blue-50/30" : "border-gray-300"
@@ -43,6 +50,8 @@ interface BuilderCanvasProps {
   onDeleteElement: (elementId: string) => void;
   onMoveElement: (activeId: string, overId: string | null) => void;
   onAddElement: (type: "text" | "image" | "button" | "container") => void;
+  gridLayout: GridLayoutState;
+  onGridLayoutChange: (gridLayout: GridLayoutState) => void;
 }
 
 export function BuilderCanvas({
@@ -53,6 +62,8 @@ export function BuilderCanvas({
   onDeleteElement,
   onMoveElement,
   onAddElement,
+  gridLayout,
+  onGridLayoutChange,
 }: BuilderCanvasProps) {
   const [activeElement, setActiveElement] = useState<BuilderElement | null>(
     null
@@ -116,14 +127,45 @@ export function BuilderCanvas({
       return;
     }
 
-    // 기존 요소의 이동 처리
-    if (over && active.id !== over.id) {
+    // 기존 요소의 이동 처리 - 그리드 스냅 적용
+    if (over && over.id === "canvas") {
+      console.log("Dropped on canvas - applying grid snap");
+      // 캔버스에 드롭된 경우 그리드 위치 계산
+      const canvasElement = document.getElementById("canvas");
+      if (canvasElement) {
+        const rect = canvasElement.getBoundingClientRect();
+
+        // 마우스 위치를 직접 사용 (더 정확함)
+        const activatorEvent = event.activatorEvent as MouseEvent | undefined;
+        if (activatorEvent) {
+          const x = activatorEvent.clientX - rect.left;
+          const y = activatorEvent.clientY - rect.top;
+
+          // 그리드에 스냅
+          const gridPosition = snapToGrid(
+            x,
+            y,
+            gridLayout.settings,
+            rect.width,
+            rect.height
+          );
+
+          // 요소를 그리드에 추가/이동
+          onGridLayoutChange({
+            ...gridLayout,
+            elements: [
+              ...gridLayout.elements.filter((el) => el.elementId !== active.id),
+              {
+                elementId: active.id as string,
+                ...gridPosition,
+              },
+            ],
+          });
+        }
+      }
+    } else if (over && active.id !== over.id) {
       console.log("Moving element:", active.id, "to position of:", over.id);
       onMoveElement(active.id as string, over.id as string);
-    } else if (over && over.id === "canvas") {
-      console.log("Dropped on canvas");
-      // 캔버스에 드롭된 경우 - 맨 끝으로 이동
-      onMoveElement(active.id as string, null);
     }
   };
 
@@ -201,8 +243,67 @@ export function BuilderCanvas({
                       </div>
                     </div>
                   ) : (
-                    <div className="flex flex-wrap gap-2 items-start">
-                      {currentTemplate?.elements.map(renderElement)}
+                    <div
+                      className="relative min-h-[600px]"
+                      style={{
+                        // 그리드는 항상 적용되지만, 가이드라인만 조건부로 표시
+                        ...gridSettingsToCSS(gridLayout.settings),
+                        backgroundImage: gridLayout.isGridVisible
+                          ? `linear-gradient(to right, rgba(239, 68, 68, 0.3) 1px, transparent 1px),
+                             linear-gradient(to bottom, rgba(239, 68, 68, 0.3) 1px, transparent 1px)`
+                          : undefined,
+                        backgroundSize: gridLayout.isGridVisible
+                          ? `calc(${100 / gridLayout.settings.columns}% + ${gridLayout.settings.gap}px) calc(${100 / gridLayout.settings.rows}% + ${gridLayout.settings.gap}px)`
+                          : undefined,
+                        backgroundColor: gridLayout.isGridVisible
+                          ? "rgba(239, 68, 68, 0.05)"
+                          : undefined,
+                      }}
+                    >
+                      {currentTemplate?.elements.map((element) => {
+                        const gridElement = gridLayout.elements.find(
+                          (el) => el.elementId === element.id
+                        );
+
+                        // 요소의 그리드 스팬 정보 가져오기
+                        const elementGridSpan = element.gridSpan || {
+                          columnSpan: 1,
+                          rowSpan: 1,
+                        };
+
+                        // 그리드 위치와 스팬 정보 결합
+                        const gridPosition = gridElement
+                          ? {
+                              ...gridElement,
+                              columnSpan: elementGridSpan.columnSpan,
+                              rowSpan: elementGridSpan.rowSpan,
+                            }
+                          : {
+                              column: 0,
+                              row: 0,
+                              columnSpan: elementGridSpan.columnSpan,
+                              rowSpan: elementGridSpan.rowSpan,
+                            };
+
+                        // 그리드 위치가 있으면 그리드 스타일 적용, 없으면 수동 스타일 적용
+                        const elementStyle = gridElement
+                          ? gridPositionToCSS(gridPosition)
+                          : {
+                              ...element.style,
+                              // 수동 크기 설정 시에도 그리드 스냅을 위한 최소 크기 보장
+                              minWidth: element.style.width || "100px",
+                              minHeight: element.style.height || "50px",
+                            };
+
+                        return (
+                          <div
+                            key={element.id}
+                            style={elementStyle}
+                          >
+                            {renderElement(element)}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

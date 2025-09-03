@@ -38,6 +38,10 @@ export interface BaseElement {
   style: ElementStyle;
   content?: string;
   children?: BuilderElement[];
+  gridSpan?: {
+    columnSpan: number;
+    rowSpan: number;
+  };
 }
 
 export interface TextElement extends BaseElement {

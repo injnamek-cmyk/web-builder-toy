@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@/shared/ui";
 import { BuilderElement, ElementStyle } from "@/shared/types";
+import { GridLayoutState } from "@/features/layout-controls";
 
 interface PropertyPanelProps {
   selectedElement: BuilderElement | null;
@@ -24,19 +25,31 @@ interface PropertyPanelProps {
     elementId: string,
     updates: Partial<BuilderElement>
   ) => void;
+  gridLayout: GridLayoutState;
+  onGridLayoutChange: (gridLayout: GridLayoutState) => void;
 }
 
 export function PropertyPanel({
   selectedElement,
   onUpdateElement,
+  gridLayout,
+  onGridLayoutChange,
 }: PropertyPanelProps) {
   const [localStyle, setLocalStyle] = useState<ElementStyle>({});
   const [localContent, setLocalContent] = useState("");
+  const [localGridSpan, setLocalGridSpan] = useState({
+    columnSpan: 1,
+    rowSpan: 1,
+  });
+  const [sizingMode, setSizingMode] = useState<"grid" | "manual">("grid");
 
   useEffect(() => {
     if (selectedElement) {
       setLocalStyle(selectedElement.style || {});
       setLocalContent(selectedElement.content || "");
+      setLocalGridSpan(
+        selectedElement.gridSpan || { columnSpan: 1, rowSpan: 1 }
+      );
     }
   }, [selectedElement]);
 
@@ -57,6 +70,46 @@ export function PropertyPanel({
       (selectedElement.type === "text" || selectedElement.type === "button")
     ) {
       onUpdateElement(selectedElement.id, { content: value });
+    }
+  };
+
+  const handleGridSpanChange = (
+    property: "columnSpan" | "rowSpan",
+    value: number
+  ) => {
+    const newGridSpan = { ...localGridSpan, [property]: value };
+    setLocalGridSpan(newGridSpan);
+
+    if (selectedElement) {
+      onUpdateElement(selectedElement.id, { gridSpan: newGridSpan });
+
+      // 그리드 레이아웃도 업데이트
+      const gridElement = gridLayout.elements.find(
+        (el) => el.elementId === selectedElement.id
+      );
+      if (gridElement) {
+        onGridLayoutChange({
+          ...gridLayout,
+          elements: gridLayout.elements.map((el) =>
+            el.elementId === selectedElement.id
+              ? { ...el, [property]: value }
+              : el
+          ),
+        });
+      }
+
+      // 그리드 크기 모드일 때는 수동 크기 속성 제거
+      if (sizingMode === "grid") {
+        const updatedStyle = { ...localStyle };
+        if (property === "columnSpan") {
+          delete updatedStyle.width;
+        }
+        if (property === "rowSpan") {
+          delete updatedStyle.height;
+        }
+        setLocalStyle(updatedStyle);
+        onUpdateElement(selectedElement.id, { style: updatedStyle });
+      }
     }
   };
 
@@ -163,88 +216,184 @@ export function PropertyPanel({
           </div>
         )}
 
-        {/* 스타일 속성 */}
+        {/* 크기 설정 방식 선택 */}
         <div className="space-y-3">
-          <h4 className="font-medium">스타일</h4>
+          <h4 className="font-medium">크기 설정</h4>
+          <Select
+            value={sizingMode}
+            onValueChange={(value: "grid" | "manual") => {
+              setSizingMode(value);
+              if (selectedElement) {
+                const updatedStyle = { ...localStyle };
+                if (value === "grid") {
+                  // 그리드 모드로 변경 시 수동 크기 속성 제거
+                  delete updatedStyle.width;
+                  delete updatedStyle.height;
+                } else {
+                  // 수동 모드로 변경 시 그리드 스팬을 1로 설정
+                  setLocalGridSpan({ columnSpan: 1, rowSpan: 1 });
+                  onUpdateElement(selectedElement.id, { gridSpan: { columnSpan: 1, rowSpan: 1 } });
+                }
+                setLocalStyle(updatedStyle);
+                onUpdateElement(selectedElement.id, { style: updatedStyle });
+              }
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="grid">그리드 크기</SelectItem>
+              <SelectItem value="manual">수동 크기 (px)</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
 
-          {/* 크기 설정 */}
+        {/* 그리드 레이아웃 속성 */}
+        {sizingMode === "grid" && (
           <div className="space-y-3">
-            <div>
-              <label className="block text-sm font-medium mb-2">너비</label>
-              <div className="flex gap-2">
-                <Input
-                  value={localStyle.width || ""}
-                  onChange={(e) => handleStyleChange("width", e.target.value)}
-                  placeholder="예: 100px, 50%"
-                  className="flex-1"
-                />
+            <h4 className="font-medium">그리드 레이아웃</h4>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-sm font-medium mb-2">
+                  가로 칸 수
+                </label>
                 <Select
-                  value={localStyle.width || "default"}
+                  value={localGridSpan.columnSpan.toString()}
                   onValueChange={(value) =>
-                    handleStyleChange("width", value === "default" ? "" : value)
+                    handleGridSpanChange("columnSpan", parseInt(value))
                   }
                 >
-                  <SelectTrigger className="w-24">
-                    <SelectValue placeholder="선택" />
+                  <SelectTrigger>
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="default">기본</SelectItem>
-                    <SelectItem value="100%">100% (전체)</SelectItem>
-                    <SelectItem value="75%">75%</SelectItem>
-                    <SelectItem value="50%">50% (절반)</SelectItem>
-                    <SelectItem value="33.33%">33% (1/3)</SelectItem>
-                    <SelectItem value="25%">25% (1/4)</SelectItem>
-                    <SelectItem value="20%">20% (1/5)</SelectItem>
-                    <SelectItem value="100px">100px</SelectItem>
-                    <SelectItem value="150px">150px</SelectItem>
-                    <SelectItem value="200px">200px</SelectItem>
-                    <SelectItem value="250px">250px</SelectItem>
-                    <SelectItem value="300px">300px</SelectItem>
-                    <SelectItem value="400px">400px</SelectItem>
-                    <SelectItem value="500px">500px</SelectItem>
-                    <SelectItem value="600px">600px</SelectItem>
-                    <SelectItem value="auto">auto</SelectItem>
+                    {Array.from(
+                      { length: gridLayout.settings.columns },
+                      (_, i) => i + 1
+                    ).map((num) => (
+                      <SelectItem key={num} value={num.toString()}>
+                        {num}칸
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2">높이</label>
-              <div className="flex gap-2">
-                <Input
-                  value={localStyle.height || ""}
-                  onChange={(e) => handleStyleChange("height", e.target.value)}
-                  placeholder="예: 200px, auto"
-                  className="flex-1"
-                />
+
+              <div>
+                <label className="block text-sm font-medium mb-2">
+                  세로 칸 수
+                </label>
                 <Select
-                  value={localStyle.height || "default"}
+                  value={localGridSpan.rowSpan.toString()}
                   onValueChange={(value) =>
-                    handleStyleChange(
-                      "height",
-                      value === "default" ? "" : value
-                    )
+                    handleGridSpanChange("rowSpan", parseInt(value))
                   }
                 >
-                  <SelectTrigger className="w-24">
-                    <SelectValue placeholder="선택" />
+                  <SelectTrigger>
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="default">기본</SelectItem>
-                    <SelectItem value="50px">50px</SelectItem>
-                    <SelectItem value="100px">100px</SelectItem>
-                    <SelectItem value="150px">150px</SelectItem>
-                    <SelectItem value="200px">200px</SelectItem>
-                    <SelectItem value="250px">250px</SelectItem>
-                    <SelectItem value="300px">300px</SelectItem>
-                    <SelectItem value="400px">400px</SelectItem>
-                    <SelectItem value="500px">500px</SelectItem>
-                    <SelectItem value="auto">auto</SelectItem>
+                    {Array.from(
+                      { length: gridLayout.settings.rows },
+                      (_, i) => i + 1
+                    ).map((num) => (
+                      <SelectItem key={num} value={num.toString()}>
+                        {num}칸
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
             </div>
           </div>
+        )}
+
+        {/* 스타일 속성 */}
+        <div className="space-y-3">
+          <h4 className="font-medium">스타일</h4>
+
+          {/* 크기 설정 */}
+          {sizingMode === "manual" && (
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm font-medium mb-2">너비</label>
+                <div className="flex gap-2">
+                  <Input
+                    value={localStyle.width || ""}
+                    onChange={(e) => handleStyleChange("width", e.target.value)}
+                    placeholder="예: 100px, 50%"
+                    className="flex-1"
+                  />
+                  <Select
+                    value={localStyle.width || "default"}
+                    onValueChange={(value) =>
+                      handleStyleChange("width", value === "default" ? "" : value)
+                    }
+                  >
+                    <SelectTrigger className="w-24">
+                      <SelectValue placeholder="선택" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="default">기본</SelectItem>
+                      <SelectItem value="100%">100% (전체)</SelectItem>
+                      <SelectItem value="75%">75%</SelectItem>
+                      <SelectItem value="50%">50% (절반)</SelectItem>
+                      <SelectItem value="33.33%">33% (1/3)</SelectItem>
+                      <SelectItem value="25%">25% (1/4)</SelectItem>
+                      <SelectItem value="20%">20% (1/5)</SelectItem>
+                      <SelectItem value="100px">100px</SelectItem>
+                      <SelectItem value="150px">150px</SelectItem>
+                      <SelectItem value="200px">200px</SelectItem>
+                      <SelectItem value="250px">250px</SelectItem>
+                      <SelectItem value="300px">300px</SelectItem>
+                      <SelectItem value="400px">400px</SelectItem>
+                      <SelectItem value="500px">500px</SelectItem>
+                      <SelectItem value="600px">600px</SelectItem>
+                      <SelectItem value="auto">auto</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-2">높이</label>
+                <div className="flex gap-2">
+                  <Input
+                    value={localStyle.height || ""}
+                    onChange={(e) => handleStyleChange("height", e.target.value)}
+                    placeholder="예: 200px, auto"
+                    className="flex-1"
+                  />
+                  <Select
+                    value={localStyle.height || "default"}
+                    onValueChange={(value) =>
+                      handleStyleChange(
+                        "height",
+                        value === "default" ? "" : value
+                      )
+                    }
+                  >
+                    <SelectTrigger className="w-24">
+                      <SelectValue placeholder="선택" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="default">기본</SelectItem>
+                      <SelectItem value="50px">50px</SelectItem>
+                      <SelectItem value="100px">100px</SelectItem>
+                      <SelectItem value="150px">150px</SelectItem>
+                      <SelectItem value="200px">200px</SelectItem>
+                      <SelectItem value="250px">250px</SelectItem>
+                      <SelectItem value="300px">300px</SelectItem>
+                      <SelectItem value="400px">400px</SelectItem>
+                      <SelectItem value="500px">500px</SelectItem>
+                      <SelectItem value="auto">auto</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* 폰트 크기 */}
           <div>
