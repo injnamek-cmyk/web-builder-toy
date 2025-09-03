@@ -1,0 +1,182 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Template, BuilderElement } from "@/shared/types";
+import {
+  BuilderHeader,
+  ElementSidebar,
+  BuilderCanvas,
+} from "@/widgets/builder-page";
+import {
+  findElementById,
+  createNewElement,
+  updateElementRecursive,
+  deleteElementRecursive,
+  updateTemplateMetadata,
+} from "@/entities/builder";
+import {
+  saveTemplateToStorage,
+  getTemplatesFromStorage,
+} from "@/entities/template";
+import {
+  pushToHistory,
+  handleUndo,
+  handleRedo,
+  canUndo,
+  canRedo,
+} from "@/features/history";
+import {
+  handleAddElement,
+  handleUpdateElement,
+  handleDeleteElement,
+} from "@/features/element-editing";
+
+export function BuilderPage() {
+  const [currentTemplate, setCurrentTemplate] = useState<Template | null>(null);
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(
+    null
+  );
+  const [history, setHistory] = useState({
+    past: [] as Template[],
+    present: null as Template | null,
+    future: [] as Template[],
+    maxHistorySize: 50,
+  });
+
+  // 페이지 로드 시 로컬 스토리지에서 템플릿 로드
+  useEffect(() => {
+    const savedTemplate = localStorage.getItem("current-template");
+    if (savedTemplate && !currentTemplate) {
+      try {
+        const template: Template = JSON.parse(savedTemplate);
+        setCurrentTemplate(template);
+        setHistory((prev) => pushToHistory(prev, template));
+        // 로컬 스토리지에서 제거 (일회성 로드)
+        localStorage.removeItem("current-template");
+      } catch (error) {
+        console.error("템플릿 로드 실패:", error);
+      }
+    }
+  }, [currentTemplate]);
+
+  // 요소 추가
+  const handleAddElementToTemplate = (
+    type: "text" | "image" | "button" | "container"
+  ) => {
+    if (!currentTemplate) return;
+
+    const newElement = createNewElement(type);
+    const updatedTemplate = {
+      ...currentTemplate,
+      elements: [...currentTemplate.elements, newElement],
+      metadata: updateTemplateMetadata(currentTemplate).metadata,
+    };
+
+    setCurrentTemplate(updatedTemplate);
+    setHistory((prev) => pushToHistory(prev, updatedTemplate));
+  };
+
+  // 요소 업데이트
+  const handleUpdateElementInTemplate = (
+    elementId: string,
+    updates: Partial<BuilderElement>
+  ) => {
+    if (!currentTemplate) return;
+
+    const updatedTemplate = {
+      ...currentTemplate,
+      elements: updateElementRecursive(
+        currentTemplate.elements,
+        elementId,
+        updates
+      ),
+      metadata: updateTemplateMetadata(currentTemplate).metadata,
+    };
+
+    setCurrentTemplate(updatedTemplate);
+    setHistory((prev) => pushToHistory(prev, updatedTemplate));
+  };
+
+  // 요소 삭제
+  const handleDeleteElementFromTemplate = (elementId: string) => {
+    if (!currentTemplate) return;
+
+    const updatedTemplate = {
+      ...currentTemplate,
+      elements: deleteElementRecursive(currentTemplate.elements, elementId),
+      metadata: updateTemplateMetadata(currentTemplate).metadata,
+    };
+
+    setCurrentTemplate(updatedTemplate);
+    setHistory((prev) => pushToHistory(prev, updatedTemplate));
+    setSelectedElementId((prev) => (prev === elementId ? null : prev));
+  };
+
+  // 요소 선택
+  const handleSelectElement = (elementId: string | null) => {
+    setSelectedElementId(elementId);
+  };
+
+  const handleSelectElementById = (element: BuilderElement) => {
+    setSelectedElementId(element.id);
+  };
+
+  // 히스토리 관리
+  const handleUndoAction = () => {
+    const newHistory = handleUndo(history);
+    if (newHistory) {
+      setHistory(newHistory);
+      setCurrentTemplate(newHistory.present);
+    }
+  };
+
+  const handleRedoAction = () => {
+    const newHistory = handleRedo(history);
+    if (newHistory) {
+      setHistory(newHistory);
+      setCurrentTemplate(newHistory.present);
+    }
+  };
+
+  // 템플릿 저장
+  const handleSaveTemplate = () => {
+    if (currentTemplate) {
+      saveTemplateToStorage(currentTemplate);
+    }
+  };
+
+  // 선택된 요소 찾기
+  const selectedElement =
+    selectedElementId && currentTemplate
+      ? findElementById(currentTemplate.elements, selectedElementId)
+      : null;
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <BuilderHeader
+        currentTemplate={currentTemplate}
+        onSave={handleSaveTemplate}
+        onUndo={handleUndoAction}
+        onRedo={handleRedoAction}
+        canUndo={canUndo(history)}
+        canRedo={canRedo(history)}
+      />
+
+      <div className="flex h-[calc(100vh-64px)]">
+        <ElementSidebar
+          onAddElement={handleAddElementToTemplate}
+          selectedElement={selectedElement}
+          onUpdateElement={handleUpdateElementInTemplate}
+        />
+
+        <BuilderCanvas
+          currentTemplate={currentTemplate}
+          selectedElementId={selectedElementId}
+          onSelectElement={handleSelectElement}
+          onSelectElementById={handleSelectElementById}
+          onDeleteElement={handleDeleteElementFromTemplate}
+        />
+      </div>
+    </div>
+  );
+}
