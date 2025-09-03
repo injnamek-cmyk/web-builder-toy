@@ -1,8 +1,39 @@
 "use client";
 
+import { useState } from "react";
+import {
+  DndContext,
+  DragEndEvent,
+  DragOverlay,
+  DragStartEvent,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  useDroppable,
+  useDroppable as useDroppableElement,
+  rectIntersection,
+} from "@dnd-kit/core";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui";
 import { BuilderElement, Template } from "@/shared/types";
 import { ElementRenderer } from "@/features/element-editing";
+
+// 드롭 존 컴포넌트
+function DroppableCanvas({ children }: { children: React.ReactNode }) {
+  const { isOver, setNodeRef } = useDroppable({
+    id: "canvas",
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={`min-h-[500px] p-4 border-2 border-dashed rounded-lg transition-colors duration-200 ${
+        isOver ? "border-blue-400 bg-blue-50/30" : "border-gray-300"
+      }`}
+    >
+      {children}
+    </div>
+  );
+}
 
 interface BuilderCanvasProps {
   currentTemplate: Template | null;
@@ -10,6 +41,7 @@ interface BuilderCanvasProps {
   onSelectElement: (elementId: string | null) => void;
   onSelectElementById: (element: BuilderElement) => void;
   onDeleteElement: (elementId: string) => void;
+  onMoveElement: (activeId: string, overId: string | null) => void;
 }
 
 export function BuilderCanvas({
@@ -18,10 +50,71 @@ export function BuilderCanvas({
   onSelectElement,
   onSelectElementById,
   onDeleteElement,
+  onMoveElement,
 }: BuilderCanvasProps) {
+  const [activeElement, setActiveElement] = useState<BuilderElement | null>(
+    null
+  );
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    })
+  );
+
   const handleCanvasClick = () => {
     onSelectElement(null);
   };
+
+  const handleDragStart = (event: DragStartEvent) => {
+    const { active } = event;
+    const element = currentTemplate?.elements.find((el) => el.id === active.id);
+    if (element) {
+      setActiveElement(element);
+    }
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    setActiveElement(null);
+
+    console.log("Drag end:", { activeId: active.id, overId: over?.id });
+
+    if (over && active.id !== over.id) {
+      console.log("Moving element:", active.id, "to position of:", over.id);
+      onMoveElement(active.id as string, over.id as string);
+    } else if (over && over.id === "canvas") {
+      console.log("Dropped on canvas");
+      // 캔버스에 드롭된 경우 - 맨 끝으로 이동
+      onMoveElement(active.id as string, null);
+    }
+  };
+
+  // 드롭 가능한 요소 래퍼
+  function DroppableElement({
+    element,
+    children,
+  }: {
+    element: BuilderElement;
+    children: React.ReactNode;
+  }) {
+    const { isOver, setNodeRef } = useDroppableElement({
+      id: element.id,
+    });
+
+    return (
+      <div
+        ref={setNodeRef}
+        className={`transition-colors duration-200 ${
+          isOver ? "bg-blue-50/50" : ""
+        }`}
+      >
+        {children}
+      </div>
+    );
+  }
 
   const renderElement = (element: BuilderElement) => {
     const isSelected = selectedElementId === element.id;
@@ -35,14 +128,15 @@ export function BuilderCanvas({
     );
 
     return (
-      <ElementRenderer
-        key={element.id}
-        element={element}
-        isSelected={isSelected}
-        selectedElementId={selectedElementId}
-        onSelect={onSelectElementById}
-        onDelete={onDeleteElement}
-      />
+      <DroppableElement key={element.id} element={element}>
+        <ElementRenderer
+          element={element}
+          isSelected={isSelected}
+          selectedElementId={selectedElementId}
+          onSelect={onSelectElementById}
+          onDelete={onDeleteElement}
+        />
+      </DroppableElement>
     );
   };
 
@@ -54,23 +148,43 @@ export function BuilderCanvas({
             <CardTitle>캔버스</CardTitle>
           </CardHeader>
           <CardContent>
-            <div
-              className="min-h-[500px] p-4 border-2 border-dashed border-gray-300 rounded-lg"
-              onClick={handleCanvasClick}
+            <DndContext
+              sensors={sensors}
+              collisionDetection={rectIntersection}
+              onDragStart={handleDragStart}
+              onDragEnd={handleDragEnd}
             >
-              {currentTemplate?.elements.length === 0 ? (
-                <div className="flex items-center justify-center h-full text-gray-500">
-                  <div className="text-center">
-                    <p className="text-lg mb-2">빈 캔버스</p>
-                    <p className="text-sm">
-                      왼쪽 사이드바에서 요소를 추가해보세요
-                    </p>
-                  </div>
+              <DroppableCanvas>
+                <div onClick={handleCanvasClick}>
+                  {currentTemplate?.elements.length === 0 ? (
+                    <div className="flex items-center justify-center h-full text-gray-500">
+                      <div className="text-center">
+                        <p className="text-lg mb-2">빈 캔버스</p>
+                        <p className="text-sm">
+                          왼쪽 사이드바에서 요소를 추가해보세요
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    currentTemplate?.elements.map(renderElement)
+                  )}
                 </div>
-              ) : (
-                currentTemplate?.elements.map(renderElement)
-              )}
-            </div>
+              </DroppableCanvas>
+
+              <DragOverlay>
+                {activeElement ? (
+                  <div className="opacity-80 transform rotate-2 shadow-2xl border-2 border-blue-400 rounded-md">
+                    <ElementRenderer
+                      element={activeElement}
+                      isSelected={false}
+                      selectedElementId={null}
+                      onSelect={() => {}}
+                      onDelete={() => {}}
+                    />
+                  </div>
+                ) : null}
+              </DragOverlay>
+            </DndContext>
           </CardContent>
         </Card>
       </div>

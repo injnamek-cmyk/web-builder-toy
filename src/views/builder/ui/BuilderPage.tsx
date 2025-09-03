@@ -15,10 +15,7 @@ import {
   deleteElementRecursive,
   updateTemplateMetadata,
 } from "@/entities/builder";
-import {
-  saveTemplateToStorage,
-  getTemplatesFromStorage,
-} from "@/entities/template";
+import { saveTemplateToStorage } from "@/entities/template";
 import {
   pushToHistory,
   handleUndo,
@@ -26,11 +23,6 @@ import {
   canUndo,
   canRedo,
 } from "@/features/history";
-import {
-  handleAddElement,
-  handleUpdateElement,
-  handleDeleteElement,
-} from "@/features/element-editing";
 
 export function BuilderPage() {
   const [currentTemplate, setCurrentTemplate] = useState<Template | null>(null);
@@ -113,6 +105,42 @@ export function BuilderPage() {
     setSelectedElementId((prev) => (prev === elementId ? null : prev));
   };
 
+  // 요소 이동 (드래그 앤 드랍)
+  const handleMoveElement = (activeId: string, overId: string | null) => {
+    if (!currentTemplate) return;
+
+    const elements = [...currentTemplate.elements];
+    const activeIndex = elements.findIndex((el) => el.id === activeId);
+
+    if (activeIndex === -1) return;
+
+    // overId가 null이면 맨 끝으로 이동 (캔버스에 드롭)
+    if (!overId) {
+      const [movedElement] = elements.splice(activeIndex, 1);
+      elements.push(movedElement);
+    } else {
+      const overIndex = elements.findIndex((el) => el.id === overId);
+      if (overIndex === -1 || activeIndex === overIndex) return;
+
+      // 요소 순서 변경
+      const [movedElement] = elements.splice(activeIndex, 1);
+      elements.splice(overIndex, 0, movedElement);
+    }
+
+    const updatedTemplate = {
+      ...currentTemplate,
+      elements,
+      metadata: updateTemplateMetadata(currentTemplate).metadata,
+    };
+
+    console.log(
+      "Updated template elements:",
+      elements.map((el) => el.id)
+    );
+    setCurrentTemplate(updatedTemplate);
+    setHistory((prev) => pushToHistory(prev, updatedTemplate));
+  };
+
   // 요소 선택
   const handleSelectElement = (elementId: string | null) => {
     setSelectedElementId(elementId);
@@ -172,6 +200,7 @@ export function BuilderPage() {
           onSelectElement={handleSelectElement}
           onSelectElementById={handleSelectElementById}
           onDeleteElement={handleDeleteElementFromTemplate}
+          onMoveElement={handleMoveElement}
         />
 
         <div className="w-80 bg-white border-l border-gray-200 p-4 overflow-y-auto">

@@ -167,6 +167,73 @@ export function PropertyPanel({
         <div className="space-y-3">
           <h4 className="font-medium">스타일</h4>
 
+          {/* 크기 설정 */}
+          <div className="space-y-3">
+            <div>
+              <label className="block text-sm font-medium mb-2">너비</label>
+              <div className="flex gap-2">
+                <Input
+                  value={localStyle.width || ""}
+                  onChange={(e) => handleStyleChange("width", e.target.value)}
+                  placeholder="예: 100px, 50%"
+                  className="flex-1"
+                />
+                <Select
+                  value={localStyle.width || "default"}
+                  onValueChange={(value) =>
+                    handleStyleChange("width", value === "default" ? "" : value)
+                  }
+                >
+                  <SelectTrigger className="w-24">
+                    <SelectValue placeholder="선택" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="default">기본</SelectItem>
+                    <SelectItem value="100%">100%</SelectItem>
+                    <SelectItem value="50%">50%</SelectItem>
+                    <SelectItem value="25%">25%</SelectItem>
+                    <SelectItem value="200px">200px</SelectItem>
+                    <SelectItem value="300px">300px</SelectItem>
+                    <SelectItem value="400px">400px</SelectItem>
+                    <SelectItem value="auto">auto</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2">높이</label>
+              <div className="flex gap-2">
+                <Input
+                  value={localStyle.height || ""}
+                  onChange={(e) => handleStyleChange("height", e.target.value)}
+                  placeholder="예: 200px, auto"
+                  className="flex-1"
+                />
+                <Select
+                  value={localStyle.height || "default"}
+                  onValueChange={(value) =>
+                    handleStyleChange(
+                      "height",
+                      value === "default" ? "" : value
+                    )
+                  }
+                >
+                  <SelectTrigger className="w-24">
+                    <SelectValue placeholder="선택" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="default">기본</SelectItem>
+                    <SelectItem value="100px">100px</SelectItem>
+                    <SelectItem value="150px">150px</SelectItem>
+                    <SelectItem value="200px">200px</SelectItem>
+                    <SelectItem value="300px">300px</SelectItem>
+                    <SelectItem value="auto">auto</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </div>
+
           {/* 폰트 크기 */}
           <div>
             <label className="block text-sm font-medium mb-2">폰트 크기</label>
