@@ -36,8 +36,6 @@ export function BuilderCanvas({
     onSelectElement(null);
   };
 
-
-
   // 요소 목록을 그리드 위치에 따라 정렬
   const sortedElements = currentTemplate?.elements || [];
 
@@ -57,10 +55,7 @@ export function BuilderCanvas({
       : {};
 
     return (
-      <div
-        key={element.id}
-        style={elementStyle}
-      >
+      <div key={element.id} style={elementStyle}>
         <ElementRenderer
           element={element}
           selectedElementId={selectedElementId}
